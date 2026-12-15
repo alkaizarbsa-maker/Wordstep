@@ -10,9 +10,26 @@ jobs:
         uses: actions/checkout@v4
       - name: Unpack project
         run: |
-          # This repo IS the project (settings.gradle at root).
-          # If you instead uploaded a zip, unzip it first:
-          #   unzip -o "*.zip" -d project
+          # Repo root must hold the project (settings.gradle).
+          # If you uploaded the zip bundle itself instead of its contents,
+          # extract it automatically (like the LitReader template does).
+          if [ ! -f settings.gradle ]; then
+            ZIP="$(ls -t *.zip 2>/dev/null | head -n 1)"
+            if [ -n "$ZIP" ]; then
+              echo "Unpacking $ZIP"
+              rm -rf unzipped && mkdir unzipped
+              unzip -o "$ZIP" -d unzipped
+              if [ -f unzipped/wordsteps-apk-project/settings.gradle ]; then
+                cp -r unzipped/wordsteps-apk-project/. .
+              else
+                cp -r unzipped/. .
+              fi
+              rm -rf unzipped
+            else
+              echo "No settings.gradle and no zip found in repo root."
+              exit 1
+            fi
+          fi
           ls
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -28,7 +45,7 @@ jobs:
         run: |
           if [ -n "${{ secrets.WS_KEYSTORE_B64 }}" ]; then
             echo "${{ secrets.WS_KEYSTORE_B64 }}" | base64 -d > ws-permanent.jks
-            echo "RB_KEYSTORE=$PWD/ws-permanent.jks" >> $GITHUB_ENV
+            echo "WS_KEYSTORE=$PWD/ws-permanent.jks" >> $GITHUB_ENV
           else
             echo "No WS_KEYSTORE_B64 secret — using debug key (updates still work while the repo keeps the same debug key)."
           fi
